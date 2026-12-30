@@ -13,7 +13,7 @@ const bool MIK_VAR   = true;
 const bool LORA_VAR  = false;
 
 const char* WIFI_ADI   = "DESKTOP-RS4B8VK 6564";
-const char* WIFI_SIFRE = "715L7t@8";   // hotspot sifreni yaz
+const char* WIFI_SIFRE = "WIFI_PASSWORD";   // hotspot sifreni yaz
 const char* URL = "https://deprem-6164c-default-rtdb.europe-west1.firebasedatabase.app/robot.json";
 
 WiFiUDP udp;
