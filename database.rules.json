@@ -1,0 +1,43 @@
+{
+  "rules": {
+    "yetkililer": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "kullanicilar": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "basvurular": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "bolgeler": {
+      ".read": true,
+      ".write": "root.child('yetkililer').child(auth.uid).val() === true",
+      "$id": {
+        ".validate": "newData.hasChildren(['ad', 'lat', 'lng']) && newData.child('lat').isNumber() && newData.child('lng').isNumber()"
+      }
+    },
+    "sensorler": {
+      ".read": "root.child('yetkililer').child(auth.uid).val() === true",
+      ".write": "root.child('yetkililer').child(auth.uid).val() === true"
+    },
+    "ihtiyaclar": {
+      ".read": "root.child('yetkililer').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "auth != null && !data.exists()"
+      }
+    },
+    "kayiplar": {
+      ".read": "root.child('yetkililer').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "auth != null && !data.exists()"
+      }
+    }
+  }
+}

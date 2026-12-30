@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset="utf-8">
+<h1 id="d">Bekleniyor...</h1>
+<script>
+const URL = "https://deprem-6164c-default-rtdb.europe-west1.firebasedatabase.app/robot/csi.json";
+let son = null, an = 0;
+setInterval(async () => {
+  try {
+    const v = await (await fetch(URL)).json();
+    if (!v) return;
+    if (son !== null && v.zaman !== son) an = Date.now();
+    son = v.zaman;
+    d.textContent = Date.now() - an > 10000 ? "Güncel veri yok"
+      : v.hareket ? "HAREKET VAR" : "Hareket algılanmadı";
+  } catch (e) { d.textContent = "Bağlantı yok"; }
+}, 2000);
+</script>

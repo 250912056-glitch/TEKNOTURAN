@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YANKI | Deprem Destek</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@300;400;600;700&display=swap');
+:root{--zemin:#060b2b;--yazi:#eef3ff;--mavi:#27c4ff;--cizgi:#4f8cff40}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--zemin);color:var(--yazi);font:16px/1.6 Jost,system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3{line-height:1.12;margin:0 0 .4em}
+header{position:sticky;top:0;z-index:1500;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:10px 6vw;background:#060b2bcc;backdrop-filter:blur(12px)}
+header h1{font-size:1.3rem;margin:0;color:var(--mavi)}
+nav{display:flex;gap:6px;max-width:100%;overflow-x:auto}
+button{font:600 .95rem Jost,sans-serif;color:var(--yazi);background:linear-gradient(120deg,#1546b8,#0b8fd1);border:1px solid #6ec8ff66;border-radius:6px;padding:11px 20px;cursor:pointer;transition:.3s}
+button:hover{box-shadow:0 0 24px #27c4ff99}
+nav button{white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;border-radius:0}
+nav button.aktif{border-color:var(--mavi)}
+section,.gizli{display:none}
+section.aktif{display:block;animation:gel .5s}
+section:not(#anasayfa){max-width:960px;margin:auto;padding:28px 18px;min-height:80vh}
+.blok{position:relative;padding:60px 7vw}
+.cift{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:center;gap:30px;min-height:80vh}
+.cift h2{font-size:clamp(2.6rem,6vw,5rem);font-weight:700}
+em{font-style:normal;background:linear-gradient(90deg,#2f6bff,#3ee6ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+canvas{width:100%;aspect-ratio:1;max-width:520px;margin:auto;display:block}
+.baslik{text-align:center;font-size:clamp(2rem,4vw,3rem)}
+.baslik small{display:block;font-size:1rem;color:var(--mavi)}
+.serit{display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:30px 4px;scrollbar-width:none}
+.urun{flex:1 0 270px;scroll-snap-align:center;text-align:center;padding:34px 24px;border-radius:14px;border:1px solid var(--cizgi);background:linear-gradient(170deg,#1b2f86,#0b1247);transition:.4s}
+.urun:hover{transform:translateY(-14px) scale(1.03);box-shadow:0 20px 50px #27c4ff44}
+.urun span{display:block;font-size:4.5rem;animation:suz 3s ease-in-out infinite;filter:drop-shadow(0 0 18px #27c4ff)}
+.urun h3{font-size:1.7rem}
+.oklar{display:flex;justify-content:center;gap:12px}
+.sayilar{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));background:#ffffff0d;border:1px solid var(--cizgi);border-radius:12px}
+.sayilar div{padding:24px;border-right:1px solid var(--cizgi)}
+.sayilar b{display:block;font-size:2.6rem;color:var(--mavi)}
+footer{padding:36px 7vw;border-top:1px solid var(--cizgi);display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+.kart{background:linear-gradient(170deg,#142370,#0b1247);border:1px solid var(--cizgi);border-radius:16px;padding:24px;margin-bottom:14px}
+input,textarea,select{width:100%;font:inherit;padding:12px;margin:5px 0 10px;color:var(--yazi);background:#080f38;border:1px solid var(--cizgi);border-radius:8px}
+#harita{height:460px;border-radius:14px;color:#060b2b}
+dialog{color:var(--yazi);background:#0e1858;border:1px solid var(--mavi);border-radius:16px;padding:24px;width:min(460px,92vw)}
+dialog::backdrop{background:#000b}
+.giris:not(.gizli),#vPanel:not(.gizli){display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:18px}
+.tanitim{padding:32px;border-radius:16px;background:linear-gradient(150deg,#1546b8,#0b8fd1)}
+.tanitim span{font-size:4rem}
+.buyuk{min-height:220px;font-size:1.6rem}
+#sensor{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+#sensor>div{padding:16px;border-radius:12px;background:#1546b8;border:1px solid var(--cizgi)}
+#sensor>div.alarm{background:#a81c3a;border-color:#ff4d6d;box-shadow:0 0 20px #ff4d6d66}
+.kayit{border-left:4px solid var(--mavi)}
+#bildirim{position:fixed;bottom:14px;left:14px;right:14px;z-index:2000;padding:14px;border-radius:10px;background:#0b8f6e}
+@keyframes gel{from{opacity:0;transform:translateY(18px)}}
+@keyframes suz{50%{transform:translateY(-12px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+.hayat{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.adimk{position:relative;overflow:hidden;padding:30px 22px;border-radius:22px;border:1px solid var(--cizgi);background:linear-gradient(165deg,color-mix(in srgb,var(--r) 28%,#0b1247),#0b1247 70%);transition:translate .35s,box-shadow .35s;animation:suz 6s ease-in-out var(--g) infinite}
+.adimk:before{content:"";position:absolute;inset:0 0 auto;height:4px;background:var(--r);box-shadow:0 0 24px 4px var(--r)}
+.adimk:hover{translate:0 -10px;box-shadow:0 20px 50px color-mix(in srgb,var(--r) 45%,transparent)}
+.adimk em{position:absolute;right:14px;top:6px;font-size:4.5rem;font-weight:700;color:var(--r);background:none;opacity:.22}
+.adimk span{display:grid;place-items:center;width:72px;height:72px;margin-bottom:18px;border-radius:50%;font-size:2.2rem;border:2px solid var(--r);box-shadow:0 0 22px var(--r)}
+.adimk p{margin:0;opacity:.85}
+.ara{display:flex;justify-content:center;align-items:center;gap:16px;margin-top:34px;padding:18px;border-radius:99px;color:#fff;text-decoration:none;font-size:1.15rem;background:linear-gradient(90deg,#d6204e,#ff6b35);box-shadow:0 12px 34px #ff3d5a66}
+.ara b{font-size:2rem}
+#vGiris:not(.gizli),#yGiris:not(.gizli){display:grid;place-items:center;min-height:75vh;border-radius:24px;background:none}
+.cam-giris{width:min(400px,92%);text-align:center;padding:38px 28px 24px;border-radius:40px;border:1px solid #3b7bff55;background:radial-gradient(120% 55% at 50% 0,#27c4ff,#0a3fd0 30%,#060c3a 70%,#040824);box-shadow:0 0 60px #0b46ff66;animation:gel .6s}
+.cam-giris h2{font-size:2.2rem;margin-top:14px}
+.cam-giris input{border-radius:99px;padding:15px 22px;margin:8px 0;background:#ffffff14;border-color:#ffffff44}
+.sifre{position:relative}.sifre input{padding-right:64px}
+.sifre button{position:absolute;right:6px;top:50%;translate:0 -50%;width:46px;height:46px;padding:0;border-radius:50%;font-size:1.4rem;box-shadow:0 0 24px #27c4ff}
+.bag{background:none;border:0;color:#9fd8ff}
+.veya{margin:12px 0;color:#8fa3d8;border-top:1px solid #ffffff22;padding-top:8px}
+.edevlet{width:100%;border-radius:99px;background:#ffffff12}
+body{background:repeating-linear-gradient(120deg,transparent 0 120px,#1a3cff17 200px,transparent 280px 360px),radial-gradient(900px 600px at 80% 0,#123c9c66,transparent),var(--zemin);background-attachment:fixed}
+#guvenli.aktif{max-width:1200px}
+.bolge{display:grid;grid-template-columns:320px 1fr;gap:18px}
+@media(max-width:800px){.bolge{grid-template-columns:1fr}}
+.bolge aside{margin:0;max-height:580px;overflow:auto}
+.bolge aside>button{width:100%;margin-bottom:8px}
+#harita{height:580px;border:1px solid #27c4ff88;box-shadow:0 0 50px #27c4ff33}
+.leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+.yer{display:flex;flex-direction:column;gap:2px;padding:14px;margin-bottom:10px;border-radius:12px;border:1px solid var(--cizgi);background:#ffffff0a;cursor:pointer;transition:.25s}
+.yer:hover{transform:translateX(6px);border-color:#3ee6a8}
+.yer a{color:var(--mavi)}
+.nabiz{border-radius:50%;background:#3ee6a8;border:3px solid #fff;animation:nabiz 1.6s infinite}
+@keyframes nabiz{from{box-shadow:0 0 0 0 #3ee6a8cc}to{box-shadow:0 0 0 18px #3ee6a800}}
+header h1.logo,.logo{font-weight:700;letter-spacing:.18em;color:var(--mavi);text-shadow:0 0 18px #27c4ffaa}
+a{color:var(--mavi)}
+footer small{flex-basis:100%;opacity:.7}
+.onay{display:block;text-align:left;font-size:.9rem;margin:8px 0}
+.onay[hidden]{display:none}
+.onay input{width:auto;margin-right:6px}
+dialog{max-height:85vh;overflow:auto}
+</style>
+<style id="csiStil">
+.p-ses{text-align:center}
+.p-kutu.p-ses svg{width:min(340px,100%);height:auto;margin:auto;border:0}
+#sesYay{transition:stroke-dasharray .6s,stroke .6s}
+.p-ses b{display:block;font-size:1.5rem}
+#aracSensor{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+#aracSensor>div{background:#142370;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+#aracSensor svg{width:100%;height:140px;border-bottom:1px solid var(--cizgi)}
+#aracSensor b{display:block;font-size:1.5rem}
+#yetkili.aktif{max-width:1200px}
+#yPanel:not(.gizli){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.p-ust,.p-ozet,.p-genis{grid-column:1/-1}
+.p-ust{display:flex;justify-content:space-between;align-items:center}
+.p-ust h2{margin:0}
+.p-ozet{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+.p-ozet>div,.p-kutu{background:#0d164a;border:1px solid var(--cizgi);border-radius:14px;padding:18px}
+.p-ozet>div{border-top:4px solid var(--mavi)}
+.p-ozet span{display:block;opacity:.75;font-size:.9rem}
+.p-ozet b{font-size:1.6rem}
+.p-ozet .p-sari{border-top-color:#ffb347}
+.p-ozet .p-mor{border-top-color:#8b7bff}
+.p-ozet #oSarsinti.var,.p-ozet #oHareket.var{background:#5c1230;border-color:#ff4d6d}
+.p-kutu svg{width:100%;height:180px;display:block;border-bottom:1px solid var(--cizgi)}
+.p-kutu .kayit{margin:0 0 10px;padding:12px;overflow-wrap:anywhere}
+#ihtiyacListe,#kayipListe{max-height:320px;overflow:auto}
+#ihtiyacListe:empty:after,#kayipListe:empty:after{content:"Henüz bildirim yok.";opacity:.7}
+@media(max-width:700px){.p-kutu{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="logo">◉ YANKI</h1>
+  <nav>
+    <button data-git="anasayfa" class="aktif">Ana sayfa</button>
+    <button data-git="guvenli">Güvenli bölgeler</button>
+    <button data-git="vatandas">Vatandaş girişi</button>
+    <button data-git="yetkili">Yetkili girişi</button>
+  </nav>
+</header>
+<main>
+<section id="anasayfa" class="aktif">
+  <div class="blok cift"><div><h2>Depreme karşı<br><em>hazır ol</em></h2><p>Ne yapacağını bil, sakin kal, güvende ol.</p><button onclick="document.getElementById('cozum').scrollIntoView()">Neler yapmalıyım? →</button></div><canvas class="holo" width="600" height="600" aria-hidden="true"></canvas></div>
+  <div class="blok" id="cozum"><h2 class="baslik"><small>BİLGİLENDİRME</small>Deprem rehberi</h2><div class="serit"><article class="urun"><span>🎒</span><h3>Depremden önce</h3><p>Eşyaları sabitle, deprem çantanı ve ailenle buluşma noktanı hazırla.</p></article><article class="urun"><span>🛡️</span><h3>Deprem sırasında</h3><p>Çök, kapan, tutun. Merdiven ve asansör kullanma.</p></article><article class="urun"><span>🚪</span><h3>Depremden sonra</h3><p>Güvenliyse gaz ve elektriği kapat, binadan çık, toplanma alanına git.</p></article></div><div class="oklar"><button aria-label="Önceki" onclick="document.querySelector('.serit').scrollBy({left:-290,behavior:'smooth'})">←</button><button aria-label="Sonraki" onclick="document.querySelector('.serit').scrollBy({left:290,behavior:'smooth'})">→</button></div></div>
+  <div class="blok cift"><div><h2>Enkaz altında <em>kalırsan</em></h2><p>Ağzını bir bezle kapat ve gücünü koru. Boruya veya duvara aralıklarla vur, varsa düdük çal.</p><p>Deprem çantanda su, yiyecek, fener, düdük ve ilaçların hazır olsun.</p></div><canvas class="holo" width="600" height="600" aria-hidden="true"></canvas></div>
+  <div class="blok"><div class="hayat"><div class="adimk" style="--r:#27c4ff;--g:0s"><em>01</em><span>🧘</span><h3>Sakin kal</h3><p>Derin nefes al, yaralarını kontrol et. Kibrit veya çakmak yakma.</p></div><div class="adimk" style="--r:#8b7bff;--g:-1s"><em>02</em><span>😷</span><h3>Nefesini koru</h3><p>Ağzını ve burnunu bir bez veya giysiyle kapat.</p></div><div class="adimk" style="--r:#ffb347;--g:-2s"><em>03</em><span>📯</span><h3>Sesini duyur</h3><p>Düdük çal ya da boruya, duvara aralıklarla vur.</p></div><div class="adimk" style="--r:#3ee6a8;--g:-3s"><em>04</em><span>🔋</span><h3>Gücünü sakla</h3><p>Gereksiz bağırma, telefonunun şarjını koru.</p></div></div>
+    <a class="ara" href="tel:112"><b>112</b> Ulaşabiliyorsan hemen ara</a></div>
+</section>
+
+<section id="guvenli">
+  <h2 class="baslik"><small>TOPLANMA ALANLARI</small>Güvenli <em>bölgeler</em></h2>
+  <p id="ekleBilgi" class="gizli"><b>Bölge eklemek için haritaya tıkla.</b></p>
+  <div class="bolge">
+    <aside class="kart">
+      <button id="yakin">📍 En yakın bölgeyi bul</button>
+      <input id="ara" type="search" placeholder="Bölge ara">
+      <p><b id="adet">0</b> bölge</p>
+      <div id="liste"></div>
+    </aside>
+    <div id="harita"></div>
+  </div>
+</section>
+
+<section id="vatandas">
+  <div id="vGiris">
+    <form id="vForm" class="cam-giris">
+      <h2 id="vBaslik">Hoş geldin</h2><p>Vatandaş hesabına giriş yap</p>
+      <input class="kayitAlani" id="vAd" placeholder="Ad soyad" hidden>
+      <input class="kayitAlani" id="vTel" type="tel" placeholder="Telefon" hidden>
+      <label class="onay kayitAlani" hidden><input type="checkbox" class="kayitAlani" hidden> <a href="#" data-ac="kvkk">KVKK aydınlatma metnini</a> okudum.</label>
+      <input id="vEposta" type="email" placeholder="E-posta" required>
+      <div class="sifre"><input id="vSifre" type="password" placeholder="Şifre" minlength="6" required><button aria-label="Devam et">→</button></div>
+      <button type="button" class="bag" id="vUnuttum">Şifremi unuttum</button>
+      <button type="button" class="bag" id="vDegis">Hesabın yok mu? Kayıt ol</button>
+      <div class="veya">veya</div>
+      <button type="button" class="edevlet" id="vEdevlet">e-Devlet ile giriş (demo)</button>
+      <p><small>Gerçek e-Devlet bağlantısı değildir, e-Devlet şifreni yazma.</small></p>
+    </form>
+  </div>
+  <div id="vPanel" class="gizli">
+    <button class="buyuk" data-ac="ihtiyacPencere">İhtiyaç bildir</button>
+    <button class="buyuk" data-ac="kayipPencere">Kayıp kişi bildir</button>
+    <button id="vCikis">Çıkış yap</button>
+  </div>
+</section>
+
+<section id="yetkili">
+  <div id="yGiris">
+    <form id="yForm" class="cam-giris">
+      <h2 id="yBaslik">Yetkili girişi</h2><p>Yalnızca onaylı görevliler</p>
+      <input class="basvuruAlani" id="yAd" placeholder="Ad soyad" hidden>
+      <input class="basvuruAlani" id="yKurum" placeholder="Kurum ve görev" hidden>
+      <input id="yEposta" type="email" placeholder="Kurum e-postası" required>
+      <div class="sifre"><input id="ySifre" type="password" placeholder="Şifre" minlength="6" required><button aria-label="Devam et">→</button></div>
+      <button type="button" class="bag" id="yDegis">Yetki başvurusu yap</button>
+    </form>
+  </div>
+  <div id="yPanel" class="gizli">
+    <div class="p-ust"><h2>Saha durumu</h2><button id="cikis">Çıkış yap</button></div>
+    <div class="p-ozet">
+      <div id="oHareket"><span>Wi-Fi hareket algılama</span><b id="csiDurum">Bekleniyor</b></div>
+      <div><span>Son algılanan hareket</span><b id="csiSon">Henüz yok</b></div>
+      <div id="oSarsinti"><span>Sarsıntı (ivmeölçer)</span><b id="sarsintiDurum">Veri yok</b><span id="sarsintiDetay"></span></div>
+      <div class="p-sari"><span>İhtiyaç talebi</span><b id="oIhtiyac">0</b></div>
+      <div class="p-mor"><span>Kayıp bildirimi</span><b id="oKayip">0</b></div>
+    </div>
+    <div class="p-kutu p-genis">
+      <h3>Wi-Fi sinyal değişimi</h3>
+      <svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="Son ölçümlerin grafiği">
+        <path id="csiAlan" fill="#27c4ff26"/><path id="csiCizgi" fill="none" stroke="#27c4ff" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <small id="csiDeger">Veri bekleniyor</small>
+    </div>
+    <div class="p-kutu p-genis p-ses">
+      <h3>Ortam sesi</h3>
+      <svg id="sesGosterge" viewBox="0 0 200 115" role="img" aria-label="Ses seviyesi göstergesi">
+        <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#ffffff1f" stroke-width="16" stroke-linecap="round"/>
+        <path id="sesYay" d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#3ee6a8" stroke-width="16" stroke-linecap="round" pathLength="100" stroke-dasharray="0 200" opacity="0"/>
+        <text id="sesYuzde" x="100" y="90" text-anchor="middle" fill="#eef3ff" font-size="28" font-weight="700">–</text>
+        <text x="100" y="108" text-anchor="middle" fill="#9fd8ff" font-size="10">göreli seviye / 100</text>
+      </svg>
+      <b id="sesDurum">Veri yok</b><small id="sesDetay"></small>
+    </div>
+    <div class="p-kutu p-genis"><h3>Araç sensörleri</h3><p id="aracDurum">Veri bekleniyor</p><div id="aracSensor"></div></div>
+    <div class="p-kutu p-genis" hidden><h3>Diğer sensörler</h3><div id="sensor">Henüz veri yok.</div></div>
+    <div class="p-kutu"><h3>İhtiyaç talepleri</h3><div id="ihtiyacListe"></div></div>
+    <div class="p-kutu"><h3>Kayıp bildirimleri</h3><div id="kayipListe"></div></div>
+  </div>
+</section>
+</main>
+<footer>
+  <div><b class="logo">◉ YANKI</b><p>Sesin kaybolmasın.</p></div>
+  <div><b>İletişim</b><p>Acil: <a href="tel:112">112</a><br>Telefon: [telefon numaran]<br>E-posta: [e-posta adresin]</p></div>
+  <div><b>Bilgi</b><p><a href="#" data-ac="hakkinda">Hakkımızda</a><br><a href="#" data-ac="sss">Sık sorulan sorular</a><br><a href="#" data-ac="kvkk">KVKK aydınlatma metni</a><br><a href="#" data-ac="kosul">Kullanım koşulları</a></p></div>
+  <small>Bu uygulama bir proje çalışmasıdır, resmi kurum hizmeti değildir ve 112’nin yerine geçmez.</small>
+</footer>
+
+<dialog id="kvkk"><h2>KVKK aydınlatma metni (taslak)</h2><p><b>Veri sorumlusu:</b> [ad soyad / kurum, adres].</p><p><b>İşlenen veriler:</b> ad soyad, telefon, e-posta, konum, ihtiyaç bilgisi, kayıp kişiye ait bilgiler ve varsa sağlık durumu.</p><p><b>Amaç:</b> afet sırasında yardım ulaştırmak ve arama-kurtarmayı desteklemek.</p><p><b>Aktarım:</b> onaylı yetkililer; veriler Google Firebase sunucularında saklanır.</p><button type="button" data-kapat>Kapat</button></dialog>
+<dialog id="kosul"><h2>Kullanım koşulları</h2><p>Yalnızca doğru bilgi girin. Asılsız bildirim yardım ekiplerini geciktirir. Acil durumda 112’yi arayın.</p><button type="button" data-kapat>Kapat</button></dialog>
+<dialog id="hakkinda"><h2>Hakkımızda</h2><p>YANKI, deprem sonrasında vatandaşlarla yetkilileri buluşturmayı ve enkaz aramayı desteklemeyi amaçlayan bir projedir.</p><button type="button" data-kapat>Kapat</button></dialog>
+<dialog id="sss"><h2>Sık sorulan sorular</h2><p><b>Bildirimimi kim görür?</b><br>Onaylı yetkililer.</p><p><b>İnternet yoksa?</b><br>Bildirim gönderilemez, 112’yi arayın.</p><button type="button" data-kapat>Kapat</button></dialog>
+
+<dialog id="ihtiyacPencere">
+  <form id="iForm">
+    <h2>İhtiyaç bildir</h2>
+    <select name="tur"><option>Su</option><option>Gıda</option><option>Çadır</option><option>Battaniye</option><option>İlaç / sağlık</option><option>Bebek malzemesi</option><option>Diğer</option></select>
+    <input name="kisi" type="number" min="1" placeholder="Kaç kişi?" required>
+    <textarea name="aciklama" placeholder="Açıklama ve adres" required></textarea>
+    <label class="onay"><input type="checkbox" required> <a href="#" data-ac="kvkk">KVKK aydınlatma metnini</a> okudum.</label>
+    <button>Talebi gönder</button> <button type="button" data-kapat>Kapat</button>
+  </form>
+</dialog>
+<dialog id="kayipPencere">
+  <form id="kForm">
+    <h2>Kayıp kişi bildir</h2>
+    <input name="adSoyad" placeholder="Kayıp kişinin adı soyadı" required>
+    <input name="yas" type="number" min="0" placeholder="Yaş">
+    <input name="sonYer" placeholder="En son görüldüğü yer" required>
+    <input name="sonZaman" type="datetime-local">
+    <textarea name="tarif" placeholder="Kıyafet, ayırt edici özellik, sağlık durumu"></textarea>
+    <label class="onay"><input type="checkbox" required> <a href="#" data-ac="kvkk">KVKK aydınlatma metnini</a> okudum ve açık rıza veriyorum.</label>
+    <button>Bildirimi gönder</button> <button type="button" data-kapat>Kapat</button>
+  </form>
+</dialog>
+<div id="bildirim" class="gizli"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module">
+// Yalnizca apiKey satirina Firebase'deki degeri yaz
+const AYAR = {
+  apiKey: "AIzaSyALfd6a8qS-Q3BCWp6qSuck3ec5EbV5Uig",
+  authDomain: "deprem-6164c.firebaseapp.com",
+  databaseURL: "https://deprem-6164c-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "deprem-6164c"
+};
+
+// Local FastAPI backend adresi (app.py)
+const HARK_API = "http://127.0.0.1:8000/api/hark/nodes";
+
+// Ayarlar girilmediyse veya Firebase yüklenemezse deneme modu çalışır
+function denemeModu() {
+  const veri = { sensorler: { titresim: "3 (örnek)", ses: "620 (örnek)", rssi: "-80 (örnek)" } }, dinle = {};
+  const goruntu = p => ({ exists: () => !!veri[p], val: () => veri[p],
+    forEach: f => Object.values(veri[p] || {}).forEach(v => f({ val: () => v })) });
+  const haber = p => (dinle[p] || []).forEach(f => f(goruntu(p)));
+  const kullanici = async (_, eposta = "deneme") => ({ user: { uid: eposta.toLowerCase().replace(/[^a-z0-9]/g, "_") } });
+  return [
+    { getAuth: () => ({}), sendPasswordResetEmail: async () => {}, signOut: async () => {}, signInAnonymously: kullanici,
+      signInWithEmailAndPassword: kullanici, createUserWithEmailAndPassword: kullanici },
+    { getDatabase: () => null, ref: (_, p) => p,
+      push: async (p, v) => { (veri[p] ??= {})[Date.now()] = v; haber(p); },
+      set: async (p, v) => { veri[p] = v; haber(p); },
+      get: async p => ({ val: () => p.startsWith("yetkililer/") ? !!veri[p.replace("yetkililer", "basvurular")] : veri[p] }),
+      onValue: (p, f) => { (dinle[p] ??= []).push(f); f(goruntu(p));
+        return () => dinle[p] = dinle[p].filter(x => x !== f); } }
+  ];
+}
+
+let A, D, app, deneme = AYAR.apiKey === "API_KEY";
+if (!deneme) try {
+  const V = "https://www.gstatic.com/firebasejs/10.12.0/firebase-";
+  const { initializeApp } = await import(V + "app.js");
+  A = await import(V + "auth.js");
+  D = await import(V + "database.js");
+  app = initializeApp(AYAR);
+} catch (e) { console.error(e); deneme = true; }
+if (deneme) [A, D] = denemeModu();
+
+const auth = A.getAuth(app), db = D.getDatabase(app);
+const $ = id => document.getElementById(id);
+let vatandas = null, yetkiliMi = false, dinleyiciler = [], apiTimer = null;
+
+function bildir(m) {
+  $("bildirim").textContent = m;
+  $("bildirim").classList.remove("gizli");
+  setTimeout(() => $("bildirim").classList.add("gizli"), 4000);
+}
+const hata = e => bildir("İşlem yapılamadı: " + (e.code || e.message));
+
+$("vUnuttum").onclick = async () => {
+  const eposta = $("vEposta").value;
+  if (!eposta) return bildir("Önce e-posta adresini yaz.");
+  try { await A.sendPasswordResetEmail(auth, eposta); bildir(deneme ? "Deneme modunda e-posta gönderilmez." : "Kayıtlıysan sıfırlama e-postası gönderildi."); }
+  catch (e) { hata(e); }
+};
+$("vCikis").onclick = async () => {
+  await A.signOut(auth);
+  vatandas = null;
+  $("vPanel").classList.add("gizli");
+  $("vGiris").classList.remove("gizli");
+};
+addEventListener("offline", () => bildir("İnternet bağlantısı yok. Acil durumda 112’yi ara."));
+addEventListener("online", () => bildir("Bağlantı geri geldi."));
+
+// Menü ve pencereler
+document.querySelectorAll("[data-git]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("section, nav button").forEach(x => x.classList.remove("aktif"));
+  b.classList.add("aktif");
+  $(b.dataset.git).classList.add("aktif");
+  harita.invalidateSize();
+});
+document.querySelectorAll("[data-ac]").forEach(b => b.onclick = e => {
+  e.preventDefault();
+  document.querySelectorAll("dialog[open]").forEach(x => x.close());
+  $(b.dataset.ac).showModal();
+});
+document.querySelectorAll("[data-kapat]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+// Harita
+const harita = L.map("harita").setView([39, 35], 6);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(harita);
+const katman = L.layerGroup().addTo(harita);
+let bolgeler = [], konum = null, benimNokta = null;
+const uzaklik = b => harita.distance(konum, [b.lat, b.lng]);
+function oge(tur, yazi) { const x = document.createElement(tur); x.textContent = yazi; return x; }
+function bolgeCiz() {
+  katman.clearLayers();
+  $("liste").replaceChildren();
+  const aranan = $("ara").value.toLocaleLowerCase("tr");
+  const secilen = bolgeler.filter(b => b.ad.toLocaleLowerCase("tr").includes(aranan));
+  if (konum) secilen.sort((x, y) => uzaklik(x) - uzaklik(y));
+  $("adet").textContent = secilen.length;
+  if (!secilen.length) $("liste").append(oge("p", "Henüz gösterilecek bölge yok. Yetkililer ekledikçe burada görünür."));
+  secilen.forEach((b, i) => {
+    const isaret = L.marker([b.lat, b.lng], { icon: L.divIcon({ className: "nabiz", iconSize: [18, 18] }) })
+      .bindPopup(oge("span", b.ad)).addTo(katman);
+    const satir = document.createElement("div");
+    satir.className = "yer";
+    satir.append(oge("b", (konum && i === 0 ? "⭐ En yakın: " : "") + b.ad));
+    if (konum) satir.append(oge("small", (uzaklik(b) / 1000).toFixed(1) + " km (kuş uçuşu)"));
+    const yol = oge("a", "Yol tarifi →");
+    yol.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.lat + "," + b.lng);
+    yol.target = "_blank";
+    yol.rel = "noopener";
+    satir.append(yol);
+    satir.onclick = () => { harita.flyTo([b.lat, b.lng], 16); isaret.openPopup(); };
+    $("liste").append(satir);
+  });
+}
+D.onValue(D.ref(db, "bolgeler"), s => {
+  bolgeler = [];
+  s.forEach(c => { bolgeler.push(c.val()); });
+  bolgeCiz();
+});
+$("ara").oninput = bolgeCiz;
+$("yakin").onclick = async () => {
+  const k = await konumAl();
+  if (!k) return bildir("Konum alınamadı. Konum iznini kontrol et.");
+  konum = [k.lat, k.lng];
+  if (benimNokta) benimNokta.remove();
+  benimNokta = L.circleMarker(konum, { radius: 9, color: "#fff", fillColor: "#27c4ff", fillOpacity: 1 }).bindPopup("Buradasın").addTo(harita);
+  bolgeCiz();
+  harita.flyTo(konum, 13);
+};
+harita.on("click", e => {
+  if (!yetkiliMi) return;
+  const ad = prompt("Güvenli bölgenin adı:");
+  if (ad) D.push(D.ref(db, "bolgeler"), { ad, lat: e.latlng.lat, lng: e.latlng.lng }).catch(hata);
+});
+
+function yetkiliKapat() {
+  dinleyiciler.forEach(kapat => kapat());
+  dinleyiciler = [];
+  if (apiTimer) { clearInterval(apiTimer); apiTimer = null; }
+  yetkiliMi = false;
+  $("yPanel").classList.add("gizli");
+  $("ekleBilgi").classList.add("gizli");
+  $("yGiris").classList.remove("gizli");
+  ["ihtiyacListe", "kayipListe"].forEach(i => $(i).replaceChildren());
+  $("sensor").textContent = "Henüz veri yok.";
+}
+
+// Vatandaş girişi
+let kayitModu = false;
+$("vDegis").onclick = () => {
+  kayitModu = !kayitModu;
+  document.querySelectorAll(".kayitAlani").forEach(x => { x.hidden = !kayitModu; x.required = kayitModu; });
+  $("vBaslik").textContent = kayitModu ? "Kayıt ol" : "Hoş geldin";
+  $("vDegis").textContent = kayitModu ? "Hesabın var mı? Giriş yap" : "Hesabın yok mu? Kayıt ol";
+};
+function vatandasAc(kisi) {
+  vatandas = kisi;
+  $("vForm").reset();
+  $("vGiris").classList.add("gizli");
+  $("vPanel").classList.remove("gizli");
+}
+$("vForm").onsubmit = async e => {
+  e.preventDefault();
+  const eposta = $("vEposta").value, sifre = $("vSifre").value;
+  try {
+    yetkiliKapat();
+    await A.signOut(auth);
+    if (kayitModu) {
+      const kisi = { bildiren: $("vAd").value, telefon: $("vTel").value };
+      const k = await A.createUserWithEmailAndPassword(auth, eposta, sifre);
+      await D.set(D.ref(db, "kullanicilar/" + k.user.uid), kisi);
+      $("vDegis").click();
+      return vatandasAc(kisi);
+    }
+    const k = await A.signInWithEmailAndPassword(auth, eposta, sifre);
+    const kisi = (await D.get(D.ref(db, "kullanicilar/" + k.user.uid))).val();
+    if (!kisi) return bildir("Kayıt bulunamadı. Önce kayıt ol.");
+    vatandasAc(kisi);
+  } catch (err) { hata(err); }
+};
+$("vEdevlet").onclick = async () => {
+  try {
+    yetkiliKapat();
+    await A.signOut(auth);
+    await A.signInAnonymously(auth);
+    vatandasAc({ bildiren: "e-Devlet deneme kullanıcısı", telefon: "05000000000" });
+  } catch (err) { hata(err); }
+};
+
+function konumAl() {
+  return new Promise(tamam => {
+    if (!navigator.geolocation) return tamam(null);
+    navigator.geolocation.getCurrentPosition(
+      p => tamam({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => tamam(null), { timeout: 8000 });
+  });
+}
+async function gonder(e, yol) {
+  e.preventDefault();
+  const form = e.target;
+  try {
+    const veri = { ...Object.fromEntries(new FormData(form)), ...vatandas, konum: await konumAl(), zaman: Date.now() };
+    await D.push(D.ref(db, yol), veri);
+    form.reset();
+    form.closest("dialog").close();
+    bildir("Bildirimin yetkililere gönderildi.");
+  } catch (err) { form.closest("dialog").close(); hata(err); }
+}
+$("iForm").onsubmit = e => gonder(e, "ihtiyaclar");
+$("kForm").onsubmit = e => gonder(e, "kayiplar");
+
+// Yetkili
+let basvuruModu = false;
+$("yDegis").onclick = () => {
+  basvuruModu = !basvuruModu;
+  document.querySelectorAll(".basvuruAlani").forEach(x => { x.hidden = !basvuruModu; x.required = basvuruModu; });
+  $("yBaslik").textContent = basvuruModu ? "Yetki başvurusu" : "Yetkili girişi";
+  $("yDegis").textContent = basvuruModu ? "Girişe dön" : "Yetki başvurusu yap";
+};
+$("yForm").onsubmit = async e => {
+  e.preventDefault();
+  const eposta = $("yEposta").value, sifre = $("ySifre").value;
+  try {
+    yetkiliKapat();
+    vatandas = null;
+    $("vPanel").classList.add("gizli");
+    $("vGiris").classList.remove("gizli");
+    if (basvuruModu) {
+      const k = await A.createUserWithEmailAndPassword(auth, eposta, sifre);
+      await D.set(D.ref(db, "basvurular/" + k.user.uid), { eposta, adSoyad: $("yAd").value, kurum: $("yKurum").value });
+      $("yDegis").click();
+      $("yForm").reset();
+      return bildir("Başvurun alındı. Onaylanınca giriş yapabilirsin.");
+    }
+    const k = await A.signInWithEmailAndPassword(auth, eposta, sifre);
+    const onay = await D.get(D.ref(db, "yetkililer/" + k.user.uid));
+    if (onay.val() !== true) return bildir("Hesabın henüz onaylanmamış.");
+    yetkiliAc();
+  } catch (err) { hata(err); }
+};
+function yetkiliAc() {
+  yetkiliMi = true;
+  $("yGiris").classList.add("gizli");
+  $("yPanel").classList.remove("gizli");
+  $("ekleBilgi").classList.remove("gizli");
+  paneliDinle();
+}
+
+// Uygulama yeniden acildiginda acik oturumu geri yukle
+if (!deneme) {
+  const birKez = A.onAuthStateChanged(auth, async k => {
+    birKez();
+    if (!k || k.isAnonymous) return;
+    try {
+      const onay = await D.get(D.ref(db, "yetkililer/" + k.uid));
+      if (onay.val() === true) return yetkiliAc();
+      const kisi = (await D.get(D.ref(db, "kullanicilar/" + k.uid))).val();
+      if (kisi) vatandasAc(kisi);
+    } catch (err) { hata(err); }
+  });
+}
+$("cikis").onclick = () => { yetkiliKapat(); A.signOut(auth); };
+
+function satirlar(kutu, nesne) {
+  for (const [ad, deger] of Object.entries(nesne)) {
+    const p = document.createElement("div");
+    const yazi = ad === "zaman" ? new Date(deger).toLocaleString("tr-TR")
+      : typeof deger === "object" ? JSON.stringify(deger) : deger;
+    p.textContent = ad + ": " + yazi;
+    kutu.append(p);
+  }
+}
+
+async function apiSensorCek() {
+  try {
+    const res = await fetch(HARK_API, { cache: "no-store" });
+    if (!res.ok) return false;
+    const nodes = await res.json();
+    if (!Array.isArray(nodes) || !nodes.length) return false;
+
+    const kutu = $("sensor");
+    kutu.replaceChildren();
+    nodes.forEach(n => {
+      const kart = document.createElement("div");
+      if (n.alert) kart.className = "alarm";
+      kart.innerHTML =
+        `<b>${n.alert ? "🚨 ALARM" : "📡 Düğüm"} (${n.node})</b><br>` +
+        `Seq: ${n.seq}<br>` +
+        `📳 Piezo: ${n.piezo}<br>` +
+        `📐 İvme: ${n.accel_g} g<br>` +
+        `🎙️ Ses: ${n.audio}<br>` +
+        `📶 Wi-Fi Ağ: ${n.wifi_n ?? 0}<br>` +
+        `📡 Wi-Fi RSSI: ${n.wifi_rssi ?? -127} dBm<br>` +
+        `🎯 Güven: ${(n.conf * 100).toFixed(0)}%`;
+      kutu.append(kart);
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function paneliDinle() {
+  // Önce yerel FastAPI (app.py) üzerinden canlı veri dene
+  apiSensorCek();
+  apiTimer = setInterval(apiSensorCek, 2000);
+
+  // Firebase dinleyicisi (API kapalıysa örnek/Firebase verisi görünür)
+  dinleyiciler.push(D.onValue(D.ref(db, "sensorler"), async s => {
+    const apiVar = await apiSensorCek();
+    if (apiVar) return;
+    $("sensor").replaceChildren();
+    if (s.exists()) {
+      const adlar = { titresim: "📳 Titreşim sensörü", ses: "🎙️ Mikrofon sensörü", loraMesaj: "📡 LoRa mesajı", rssi: "📶 LoRa sinyal gücü (RSSI)" };
+      satirlar($("sensor"), Object.fromEntries(Object.entries(s.val()).map(([k, v]) => [adlar[k] || k, v])));
+    } else {
+      $("sensor").textContent = "Henüz veri yok.";
+    }
+  }, hata));
+
+  for (const [yol, hedef] of [["ihtiyaclar", "ihtiyacListe"], ["kayiplar", "kayipListe"]]) {
+    dinleyiciler.push(D.onValue(D.ref(db, yol), s => {
+      $(hedef).replaceChildren();
+      s.forEach(c => {
+        const kutu = document.createElement("div");
+        kutu.className = "kart kayit";
+        satirlar(kutu, c.val());
+        $(hedef).prepend(kutu);
+      });
+    }, hata));
+  }
+}
+</script>
+<script>
+const N=420, nokta=[...Array(N)].map((_,i)=>{const y=1-2*(i+.5)/N,r=Math.sqrt(1-y*y),a=i*2.39996;return[Math.cos(a)*r,y,Math.sin(a)*r]});
+const tuvaller=[...document.querySelectorAll(".holo")].map(c=>c.getContext("2d"));
+const sabit=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function ciz(t){
+  tuvaller.forEach(c=>{
+    c.clearRect(0,0,600,600);
+    const p=nokta.map(([x,y,z])=>{const a=t/4000,X=x*Math.cos(a)-z*Math.sin(a),Z=x*Math.sin(a)+z*Math.cos(a);return[300+X*200,270+y*200,Z]});
+    p.forEach(([x,y,z],i)=>{
+      c.fillStyle=`rgba(80,210,255,${.25+(z+1)*.37})`;
+      c.beginPath();c.arc(x,y,1.5+(z+1),0,7);c.fill();
+      if(z>0&&p[i+21]){c.strokeStyle="rgba(60,140,255,.25)";c.beginPath();c.moveTo(x,y);c.lineTo(p[i+21][0],p[i+21][1]);c.stroke()}
+    });
+    for(let k=0;k<3;k++){
+      const f=(t/2500+k/3)%1;
+      c.strokeStyle=`rgba(60,200,255,${1-f})`;c.lineWidth=2;
+      c.beginPath();c.ellipse(300,520,80+f*210,18+f*48,0,0,7);c.stroke();c.lineWidth=1;
+    }
+  });
+  if(!sabit)requestAnimationFrame(ciz);
+}
+requestAnimationFrame(ciz);
+</script>
+<script id="csiKod">
+(() => {
+  const adres = "https://deprem-6164c-default-rtdb.europe-west1.firebasedatabase.app/robot/csi.json";
+  const $ = id => document.getElementById(id);
+  const olcum = [];
+  let son = null, an = 0;
+
+  for (const [liste, sayac] of [["ihtiyacListe", "oIhtiyac"], ["kayipListe", "oKayip"]])
+    new MutationObserver(() => $(sayac).textContent = $(liste).childElementCount)
+      .observe($(liste), { childList: true });
+
+  function durum(yazi, hareket) {
+    $("csiDurum").textContent = yazi;
+    $("oHareket").classList.toggle("var", !!hareket);
+  }
+  function ciz() {
+    const tavan = Math.max(0.2, ...olcum);
+    const yol = olcum.map((d, i) => (i ? "L" : "M") + (i * 600 / 39) + " " + (155 - d / tavan * 145)).join(" ");
+    $("csiCizgi").setAttribute("d", yol);
+    $("csiAlan").setAttribute("d", yol + " L" + ((olcum.length - 1) * 600 / 39) + " 160 L0 160 Z");
+  }
+  async function oku() {
+    try {
+      const cevap = await fetch(adres, { cache: "no-store" });
+      if (!cevap.ok) throw new Error(cevap.status);
+      const v = await cevap.json();
+      if (!v) return;
+      if (son !== null && v.zaman !== son) {
+        an = Date.now();
+        olcum.push(Number(v.deger) || 0);
+        if (olcum.length > 40) olcum.shift();
+        ciz();
+        $("csiDeger").textContent = "Son değer: " + v.deger;
+        if (v.hareket) $("csiSon").textContent = new Date(v.zaman).toLocaleTimeString("tr-TR");
+      }
+      son = v.zaman;
+      if (Date.now() - an > 10000) durum("Güncel veri yok");
+      else durum(v.hareket ? "Hareket var" : "Hareket algılanmadı", v.hareket);
+    } catch (e) { durum("Bağlantı yok"); }
+  }
+  setInterval(oku, 2000);
+})();
+</script>
+<script id="aracKod">
+(() => {
+  const adres = "https://deprem-6164c-default-rtdb.europe-west1.firebasedatabase.app/robot/sensorler.json";
+  const adlar = { titresim: "📳 Titreşim", ivme: "📐 Sarsıntı (g)", ses: "🎙️ Ses seviyesi", lora: "📡 LoRa" };
+  const kutu = document.getElementById("aracSensor");
+  const durum = document.getElementById("aracDurum");
+  let son = null, an = 0;
+  const gecmis = {};
+  const NS = "http://www.w3.org/2000/svg";
+  function grafik(k) {
+    const veri = gecmis[k], tavan = Math.max(k === "ivme" ? 0.2 : 100, ...veri);
+    const svg = document.createElementNS(NS, "svg"), yol = document.createElementNS(NS, "polyline");
+    svg.setAttribute("viewBox", "0 0 390 100");
+    svg.setAttribute("preserveAspectRatio", "none");
+    yol.setAttribute("points", veri.map((d, i) => i * 10 + "," + (96 - d / tavan * 90)).join(" "));
+    yol.setAttribute("fill", "none");
+    yol.setAttribute("stroke", "#3ee6a8");
+    yol.setAttribute("stroke-width", "2");
+    yol.setAttribute("vector-effect", "non-scaling-stroke");
+    svg.append(yol);
+    return svg;
+  }
+  const ESIK = 0.25;   // g cinsinden sarsinti esigi
+  let sonSarsinti = "";
+  function sarsinti(v, guncel) {
+    const var_ = guncel && v && "ivme" in v;
+    const yuksek = var_ && v.ivme > ESIK;
+    if (yuksek) sonSarsinti = new Date(v.zaman).toLocaleTimeString("tr-TR");
+    document.getElementById("sarsintiDurum").textContent = !var_ ? "Veri yok" : yuksek ? "Sarsıntı var" : "Sakin";
+    document.getElementById("sarsintiDetay").textContent =
+      (var_ ? v.ivme + " g" : "") + (sonSarsinti ? " · son sarsıntı " + sonSarsinti : "");
+    document.getElementById("oSarsinti").classList.toggle("var", !!yuksek);
+  }
+  let enYuksek = 0;
+  function sesGoster(v, guncel) {
+    const var_ = guncel && v && "ses" in v;
+    // 10 -> 0, 100000 -> 100 (logaritmik olcek)
+    const y = var_ ? Math.round(Math.min(100, Math.max(0, (Math.log10(Math.max(v.ses, 1)) - 1) * 25))) : 0;
+    if (var_) enYuksek = Math.max(enYuksek, y);
+    const yay = document.getElementById("sesYay");
+    yay.setAttribute("stroke-dasharray", y + " 200");
+    yay.setAttribute("opacity", y ? 1 : 0);
+    yay.setAttribute("stroke", y < 45 ? "#3ee6a8" : y < 70 ? "#ffb347" : "#ff4d6d");
+    document.getElementById("sesYuzde").textContent = var_ ? y : "–";
+    document.getElementById("sesDurum").textContent = !var_ ? "Veri yok" : v.ses <= 0 ? "Mikrofondan sinyal yok"
+      : y < 45 ? "Sessiz" : y < 70 ? "Ses var" : "Yüksek ses";
+    document.getElementById("sesDetay").textContent = var_ ? "Ham değer: " + v.ses + " · en yüksek: " + enYuksek : "";
+  }
+  setInterval(async () => {
+    try {
+      const cevap = await fetch(adres, { cache: "no-store" });
+      if (!cevap.ok) throw new Error(cevap.status);
+      const v = await cevap.json();
+      if (!v) return;
+      if (v.zaman !== son) {
+        if (son !== null) an = Date.now();
+        for (const k of ["titresim", "ivme", "ses"]) if (k in v) {
+          (gecmis[k] ??= []).push(Number(v[k]) || 0);
+          if (gecmis[k].length > 40) gecmis[k].shift();
+        }
+      }
+      son = v.zaman;
+      const guncel = Date.now() - an <= 10000;
+      durum.textContent = guncel ? "Canlı veri" : "Güncel veri yok";
+      sarsinti(v, guncel);
+      sesGoster(v, guncel);
+      kutu.style.opacity = guncel ? 1 : .4;
+      kutu.replaceChildren(...Object.keys(adlar).filter(k => k in v).map(k => {
+        const d = document.createElement("div"), b = document.createElement("b");
+        b.textContent = v[k];
+        d.append(adlar[k], b);
+        if (gecmis[k]) { d.append(grafik(k)); d.style.gridColumn = "1 / -1"; }
+        return d;
+      }));
+    } catch (e) { durum.textContent = "Bağlantı yok"; kutu.style.opacity = .4; sarsinti(null, false); sesGoster(null, false); }
+  }, 2000);
+})();
+</script>
+</body>
+</html>
