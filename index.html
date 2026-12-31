@@ -94,6 +94,20 @@ footer small{flex-basis:100%;opacity:.7}
 .onay[hidden]{display:none}
 .onay input{width:auto;margin-right:6px}
 dialog{max-height:85vh;overflow:auto}
+.bolge-secim{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.bolge-secim label{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--cizgi);border-radius:8px;cursor:pointer}
+.bolge-secim input{width:auto;margin:0}
+.bolge-yesil{--bolge-renk:#3ee6a8}.bolge-sari{--bolge-renk:#ffb347}.bolge-kirmizi{--bolge-renk:#ff4d6d}
+.bolge-yesil .bolge-badge,.bolge-sari .bolge-badge,.bolge-kirmizi .bolge-badge{border-left:5px solid var(--bolge-renk)}
+.bolge-badge{display:inline-block;padding:3px 8px;border-radius:99px;background:#ffffff12;font-size:.82rem;margin:4px 0}
+.ihtiyac-secimler{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px;margin:8px 0 12px}
+.ihtiyac-secimler label{display:flex;align-items:center;gap:7px;padding:8px;border:1px solid var(--cizgi);border-radius:8px}
+.ihtiyac-secimler input{width:auto;margin:0}
+.foto-onizleme{display:none;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:8px 0;border:1px solid var(--cizgi)}
+.kayip-foto{display:block;width:180px;height:140px;object-fit:cover;border-radius:10px;margin:8px 0;border:1px solid #ff4d6d88}
+.bolge-legendi{display:flex;justify-content:center;gap:12px;margin:12px 0;flex-wrap:wrap}
+.bolge-legendi span{display:flex;align-items:center;gap:6px}
+.bolge-legendi i{width:12px;height:12px;border-radius:50%;display:inline-block}
 </style>
 <style id="csiStil">
 .p-ses{text-align:center}
@@ -146,6 +160,11 @@ dialog{max-height:85vh;overflow:auto}
 <section id="guvenli">
   <h2 class="baslik"><small>TOPLANMA ALANLARI</small>Güvenli <em>bölgeler</em></h2>
   <p id="ekleBilgi" class="gizli"><b>Bölge eklemek için haritaya tıkla.</b></p>
+  <div class="bolge-legendi" aria-label="Bölge güvenlik seviyeleri">
+    <span><i style="background:#3ee6a8"></i>Yeşil - güvenli</span>
+    <span><i style="background:#ffb347"></i>Sarı - orta güvenli</span>
+    <span><i style="background:#ff4d6d"></i>Kırmızı - güvensiz</span>
+  </div>
   <div class="bolge">
     <aside class="kart">
       <button id="yakin">📍 En yakın bölgeyi bul</button>
@@ -239,9 +258,37 @@ dialog{max-height:85vh;overflow:auto}
 <dialog id="ihtiyacPencere">
   <form id="iForm">
     <h2>İhtiyaç bildir</h2>
-    <select name="tur"><option>Su</option><option>Gıda</option><option>Çadır</option><option>Battaniye</option><option>İlaç / sağlık</option><option>Bebek malzemesi</option><option>Diğer</option></select>
-    <input name="kisi" type="number" min="1" placeholder="Kaç kişi?" required>
-    <textarea name="aciklama" placeholder="Açıklama ve adres" required></textarea>
+    <b>İhtiyaç türleri</b>
+    <div class="ihtiyac-secimler">
+      <label><input type="checkbox" name="turler" value="Su"> Su</label>
+      <label><input type="checkbox" name="turler" value="Gıda"> Gıda</label>
+      <label><input type="checkbox" name="turler" value="Çadır"> Çadır</label>
+      <label><input type="checkbox" name="turler" value="Barınma"> Barınma</label>
+      <label><input type="checkbox" name="turler" value="Battaniye"> Battaniye / ısıtma</label>
+      <label><input type="checkbox" name="turler" value="İlaç"> İlaç / sağlık</label>
+      <label><input type="checkbox" name="turler" value="Bebek"> Bebek malzemesi</label>
+      <label><input type="checkbox" name="turler" value="Engelli"> Engelli desteği</label>
+      <label><input type="checkbox" name="turler" value="Tuvalet"> Hijyen / tuvalet</label>
+      <label><input type="checkbox" name="turler" value="Diğer"> Diğer</label>
+    </div>
+    <select name="aciliyet" required>
+      <option value="">Aciliyet seviyesi seç</option>
+      <option>Hayati acil</option>
+      <option>Bugün gerekli</option>
+      <option>24 saat içinde</option>
+      <option>Planlı ihtiyaç</option>
+    </select>
+    <input name="kisi" type="number" min="1" placeholder="Etkilenen kişi sayısı" required>
+    <select name="grup">
+      <option value="">Öncelikli grup yok</option>
+      <option>Bebek / çocuk</option>
+      <option>Hamile</option>
+      <option>Yaşlı</option>
+      <option>Engelli</option>
+      <option>Hasta / yaralı</option>
+    </select>
+    <input name="adres" placeholder="Mahalle, sokak ve bina/apartman bilgisi" required>
+    <textarea name="aciklama" placeholder="Erişim bilgisi, görünür işaret veya ek açıklama" required></textarea>
     <label class="onay"><input type="checkbox" required> <a href="#" data-ac="kvkk">KVKK aydınlatma metnini</a> okudum.</label>
     <button>Talebi gönder</button> <button type="button" data-kapat>Kapat</button>
   </form>
@@ -254,8 +301,26 @@ dialog{max-height:85vh;overflow:auto}
     <input name="sonYer" placeholder="En son görüldüğü yer" required>
     <input name="sonZaman" type="datetime-local">
     <textarea name="tarif" placeholder="Kıyafet, ayırt edici özellik, sağlık durumu"></textarea>
+    <label for="kayipFoto">Kayıp kişiye ait fotoğraf (isteğe bağlı)</label>
+    <input id="kayipFoto" name="fotoDosya" type="file" accept="image/*" capture="environment">
+    <img id="kayipFotoOnizleme" class="foto-onizleme" alt="Seçilen fotoğraf önizlemesi">
     <label class="onay"><input type="checkbox" required> <a href="#" data-ac="kvkk">KVKK aydınlatma metnini</a> okudum ve açık rıza veriyorum.</label>
     <button>Bildirimi gönder</button> <button type="button" data-kapat>Kapat</button>
+  </form>
+</dialog>
+<dialog id="bolgePencere">
+  <form id="bolgeForm">
+    <h2>Güvenlik bölgesi ekle</h2>
+    <input name="ad" placeholder="Bölge adı" required>
+    <b>Güvenlik seviyesi</b>
+    <div class="bolge-secim">
+      <label><input type="radio" name="seviye" value="yesil" required> Yeşil - güvenli</label>
+      <label><input type="radio" name="seviye" value="sari" required> Sarı - orta güvenli</label>
+      <label><input type="radio" name="seviye" value="kirmizi" required> Kırmızı - güvensiz</label>
+    </div>
+    <textarea name="aciklama" placeholder="Bölge hakkında kısa açıklama"></textarea>
+    <button>Haritaya ekle</button>
+    <button type="button" data-kapat>Kapat</button>
   </form>
 </dialog>
 <div id="bildirim" class="gizli"></div>
@@ -349,6 +414,11 @@ const katman = L.layerGroup().addTo(harita);
 let bolgeler = [], konum = null, benimNokta = null;
 const uzaklik = b => harita.distance(konum, [b.lat, b.lng]);
 function oge(tur, yazi) { const x = document.createElement(tur); x.textContent = yazi; return x; }
+const seviyeBilgi = {
+  yesil: { ad: "Güvenli", renk: "#3ee6a8" },
+  sari: { ad: "Orta güvenli", renk: "#ffb347" },
+  kirmizi: { ad: "Güvensiz", renk: "#ff4d6d" }
+};
 function bolgeCiz() {
   katman.clearLayers();
   $("liste").replaceChildren();
@@ -358,11 +428,17 @@ function bolgeCiz() {
   $("adet").textContent = secilen.length;
   if (!secilen.length) $("liste").append(oge("p", "Henüz gösterilecek bölge yok. Yetkililer ekledikçe burada görünür."));
   secilen.forEach((b, i) => {
-    const isaret = L.marker([b.lat, b.lng], { icon: L.divIcon({ className: "nabiz", iconSize: [18, 18] }) })
-      .bindPopup(oge("span", b.ad)).addTo(katman);
+    const seviye = seviyeBilgi[b.seviye] ? b.seviye : "yesil";
+    const bilgi = seviyeBilgi[seviye];
+    const isaret = L.circleMarker([b.lat, b.lng], {
+      radius: 10, color: "#fff", weight: 2, fillColor: bilgi.renk, fillOpacity: 0.95
+    }).bindPopup(`${b.ad}<br><b>${bilgi.ad}</b>${b.aciklama ? "<br>" + b.aciklama : ""}`).addTo(katman);
     const satir = document.createElement("div");
-    satir.className = "yer";
+    satir.className = "yer bolge-" + seviye;
     satir.append(oge("b", (konum && i === 0 ? "⭐ En yakın: " : "") + b.ad));
+    satir.append(oge("span", bilgi.ad));
+    satir.querySelector("span").className = "bolge-badge";
+    if (b.aciklama) satir.append(oge("small", b.aciklama));
     if (konum) satir.append(oge("small", (uzaklik(b) / 1000).toFixed(1) + " km (kuş uçuşu)"));
     const yol = oge("a", "Yol tarifi →");
     yol.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.lat + "," + b.lng);
@@ -390,8 +466,10 @@ $("yakin").onclick = async () => {
 };
 harita.on("click", e => {
   if (!yetkiliMi) return;
-  const ad = prompt("Güvenli bölgenin adı:");
-  if (ad) D.push(D.ref(db, "bolgeler"), { ad, lat: e.latlng.lat, lng: e.latlng.lng }).catch(hata);
+  $("bolgeForm").dataset.lat = e.latlng.lat;
+  $("bolgeForm").dataset.lng = e.latlng.lng;
+  $("bolgeForm").reset();
+  $("bolgePencere").showModal();
 });
 
 function yetkiliKapat() {
@@ -456,13 +534,80 @@ function konumAl() {
       () => tamam(null), { timeout: 8000 });
   });
 }
+
+function dosyayiSikistir(dosya) {
+  return new Promise((tamam, reddet) => {
+    const okuyucu = new FileReader();
+    okuyucu.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const oran = Math.min(1, 1000 / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * oran);
+        canvas.height = Math.round(img.height * oran);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        tamam(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => reddet(new Error("Fotoğraf okunamadı."));
+      img.src = okuyucu.result;
+    };
+    okuyucu.onerror = () => reddet(new Error("Dosya okunamadı."));
+    okuyucu.readAsDataURL(dosya);
+  });
+}
+
+$("kayipFoto").onchange = async e => {
+  const dosya = e.target.files[0];
+  if (!dosya) return;
+  try {
+    const foto = await dosyayiSikistir(dosya);
+    const onizleme = $("kayipFotoOnizleme");
+    onizleme.src = foto;
+    onizleme.style.display = "block";
+  } catch (err) { hata(err); }
+};
+
+$("bolgeForm").onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target;
+  const veri = Object.fromEntries(new FormData(form));
+  try {
+    await D.push(D.ref(db, "bolgeler"), {
+      ad: veri.ad,
+      seviye: veri.seviye,
+      aciklama: veri.aciklama || "",
+      lat: Number(form.dataset.lat),
+      lng: Number(form.dataset.lng)
+    });
+    form.closest("dialog").close();
+    bildir("Bölge haritaya eklendi.");
+  } catch (err) { hata(err); }
+};
+
 async function gonder(e, yol) {
   e.preventDefault();
   const form = e.target;
   try {
-    const veri = { ...Object.fromEntries(new FormData(form)), ...vatandas, konum: await konumAl(), zaman: Date.now() };
+    if (yol === "ihtiyaclar" && !form.querySelectorAll('input[name="turler"]:checked').length) {
+      return bildir("En az bir ihtiyaç türü seç.");
+    }
+    const alanlar = new FormData(form);
+    const veri = {};
+    alanlar.forEach((deger, anahtar) => {
+      if (anahtar === "fotoDosya") return;
+      veri[anahtar] = veri[anahtar] ? veri[anahtar] + ", " + deger : deger;
+    });
+    if (yol === "kayiplar" && alanlar.get("fotoDosya")?.size) {
+      veri.foto = await dosyayiSikistir(alanlar.get("fotoDosya"));
+    }
+    Object.assign(veri, vatandas || {}, { konum: await konumAl(), zaman: Date.now() });
     await D.push(D.ref(db, yol), veri);
     form.reset();
+    if (yol === "kayiplar") {
+      $("kayipFotoOnizleme").removeAttribute("src");
+      $("kayipFotoOnizleme").style.display = "none";
+    }
     form.closest("dialog").close();
     bildir("Bildirimin yetkililere gönderildi.");
   } catch (err) { form.closest("dialog").close(); hata(err); }
@@ -524,6 +669,7 @@ $("cikis").onclick = () => { yetkiliKapat(); A.signOut(auth); };
 
 function satirlar(kutu, nesne) {
   for (const [ad, deger] of Object.entries(nesne)) {
+    if (ad === "foto") continue;
     const p = document.createElement("div");
     const yazi = ad === "zaman" ? new Date(deger).toLocaleString("tr-TR")
       : typeof deger === "object" ? JSON.stringify(deger) : deger;
@@ -585,7 +731,15 @@ function paneliDinle() {
       s.forEach(c => {
         const kutu = document.createElement("div");
         kutu.className = "kart kayit";
-        satirlar(kutu, c.val());
+        const kayit = c.val();
+        if (yol === "kayiplar" && kayit.foto) {
+          const foto = document.createElement("img");
+          foto.src = kayit.foto;
+          foto.alt = "Kayıp kişi fotoğrafı";
+          foto.className = "kayip-foto";
+          kutu.append(foto);
+        }
+        satirlar(kutu, kayit);
         $(hedef).prepend(kutu);
       });
     }, hata));
