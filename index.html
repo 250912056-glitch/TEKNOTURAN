@@ -108,6 +108,10 @@ dialog{max-height:85vh;overflow:auto}
 .bolge-legendi{display:flex;justify-content:center;gap:12px;margin:12px 0;flex-wrap:wrap}
 .bolge-legendi span{display:flex;align-items:center;gap:6px}
 .bolge-legendi i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.deprem-btn{margin-top:8px;width:100%;background:linear-gradient(120deg,#a81c3a,#d6204e);border-color:#ff4d6d66}
+.deprem-lejant{background:#0b1247e6;border:1px solid var(--cizgi);border-radius:10px;padding:10px 12px;color:var(--yazi);font:12px/1.6 Jost,sans-serif;backdrop-filter:blur(8px)}
+.deprem-lejant b{display:block;margin-bottom:4px;color:var(--mavi)}
+.deprem-lejant i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;border:1px solid #ffffff55;vertical-align:middle}
 </style>
 <style id="csiStil">
 .p-ses{text-align:center}
@@ -168,6 +172,7 @@ dialog{max-height:85vh;overflow:auto}
   <div class="bolge">
     <aside class="kart">
       <button id="yakin">📍 En yakın bölgeyi bul</button>
+      <button id="depremKatmanBtn" class="deprem-btn" type="button">🗺️ Deprem Bölgelerini Göster</button>
       <input id="ara" type="search" placeholder="Bölge ara">
       <p><b id="adet">0</b> bölge</p>
       <div id="liste"></div>
@@ -408,8 +413,80 @@ document.querySelectorAll("[data-ac]").forEach(b => b.onclick = e => {
 document.querySelectorAll("[data-kapat]").forEach(b => b.onclick = () => b.closest("dialog").close());
 
 // Harita
-const harita = L.map("harita").setView([39, 35], 6);
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(harita);
+const harita = L.map("harita", {
+  minZoom: 2,
+  maxZoom: 18,
+  worldCopyJump: true
+}).setView([20, 0], 2); // Dünya haritası görünümüyle açılır
+
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  attribution: "© OpenStreetMap",
+  noWrap: false
+}).addTo(harita);
+
+// --- Türkiye Deprem Bölgeleri Katmanı ---
+const depremDereceleri = {
+  "İzmir":1,"Balıkesir":1,"Manisa":1,"Muğla":1,"Aydın":1,"Denizli":1,"Isparta":1,"Uşak":1,
+  "Bursa":1,"Bilecik":1,"Yalova":1,"Sakarya":1,"Düzce":1,"Kocaeli":1,"Kırşehir":1,"Bolu":1,
+  "Karabük":1,"Hatay":1,"Bartın":1,"Çankırı":1,"Tokat":1,"Amasya":1,"Çanakkale":1,"Erzincan":1,
+  "Tunceli":1,"Bingöl":1,"Muş":1,"Hakkari":1,"Osmaniye":1,"Kırıkkale":1,"Siirt":1,
+  "Tekirdağ":2,"İstanbul":2,"Bitlis":2,"Kahramanmaraş":2,"Van":2,"Adıyaman":2,"Şırnak":2,
+  "Zonguldak":2,"Afyonkarahisar":2,"Samsun":2,"Antalya":2,"Erzurum":2,"Kars":2,"Ardahan":2,
+  "Batman":2,"Iğdır":2,"Elazığ":2,"Diyarbakır":2,"Adana":2,"Eskişehir":2,"Malatya":2,
+  "Kütahya":2,"Çorum":2,"Kastamonu":2,"Ağrı":2,"Burdur":2,
+  "Ordu":3,"Giresun":3,"Sivas":3,"Gaziantep":3,"Şanlıurfa":3,"Mardin":3,"Kilis":3,"Yozgat":3,
+  "Kayseri":3,"Nevşehir":3,"Mersin":3,"Ankara":3,"Sinop":3,"Gümüşhane":3,"Bayburt":3,
+  "Trabzon":4,"Rize":4,"Artvin":4,"Kırklareli":4,"Edirne":4,"Konya":4,"Niğde":4,"Aksaray":4,
+  "Karaman":5
+};
+const depremRenk = d => d===1?"#e74c4c":d===2?"#f39c42":d===3?"#f7be6d":d===4?"#f6e05e":"#ffffff";
+
+let depremKatmani = null, depremAcik = false;
+const depremLejant = L.control({ position: "bottomright" });
+depremLejant.onAdd = () => {
+  const div = L.DomUtil.create("div", "deprem-lejant");
+  div.innerHTML =
+    "<b>Deprem Bölgeleri</b>" +
+    "<i style='background:#e74c4c'></i>1. Derece<br>" +
+    "<i style='background:#f39c42'></i>2. Derece<br>" +
+    "<i style='background:#f7be6d'></i>3. Derece<br>" +
+    "<i style='background:#f6e05e'></i>4. Derece<br>" +
+    "<i style='background:#ffffff'></i>5. Derece";
+  return div;
+};
+
+$("depremKatmanBtn").onclick = async () => {
+  if (!depremKatmani) {
+    try {
+      const res = await fetch("https://raw.githubusercontent.com/cihadturhan/tr-geojson/master/geo/tr-cities-utf8.json");
+      const data = await res.json();
+      depremKatmani = L.geoJson(data, {
+        interactive: false,
+        style: f => ({
+          fillColor: depremRenk(depremDereceleri[f.properties.name] || 3),
+          weight: 1,
+          color: "#27c4ff66",
+          fillOpacity: 0.42
+        })
+      });
+    } catch {
+      return bildir("Deprem bölgeleri haritası yüklenemedi.");
+    }
+  }
+  depremAcik = !depremAcik;
+  if (depremAcik) {
+    depremKatmani.addTo(harita).bringToBack();
+    depremLejant.addTo(harita);
+    harita.flyTo([39, 35], 6); // Katman açılınca Türkiye'ye yaklaşır
+    $("depremKatmanBtn").textContent = "🌍 Dünya Görünümüne Dön";
+  } else {
+    harita.removeLayer(depremKatmani);
+    harita.removeControl(depremLejant);
+    harita.flyTo([20, 0], 2); // Kapatınca tekrar Dünya görünümüne döner
+    $("depremKatmanBtn").textContent = "🗺️ Deprem Bölgelerini Göster";
+  }
+};
+
 const katman = L.layerGroup().addTo(harita);
 let bolgeler = [], konum = null, benimNokta = null;
 const uzaklik = b => harita.distance(konum, [b.lat, b.lng]);
